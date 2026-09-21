@@ -637,6 +637,57 @@ function updateReservedToggleVisibility() {
     }
 }
 
+// 6.5 Currency Input Mask Helpers for Expense Value
+function formatCentsToBRL(cents) {
+    const numeric = Number(cents) || 0;
+    return (numeric / 100).toLocaleString('pt-BR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    });
+}
+
+function parseCurrencyInput(valueStr) {
+    if (!valueStr) return 0;
+    const digits = valueStr.toString().replace(/\D/g, '');
+    if (!digits) return 0;
+    return parseInt(digits, 10) / 100;
+}
+
+function handleExpenseValueInput(e) {
+    const input = e.target;
+    const rawDigits = input.value.replace(/\D/g, '');
+    if (!rawDigits || parseInt(rawDigits, 10) === 0) {
+        input.value = '';
+        return;
+    }
+    input.value = formatCentsToBRL(rawDigits);
+    input.setSelectionRange(input.value.length, input.value.length);
+}
+
+function handleExpenseValuePaste(e) {
+    e.preventDefault();
+    const pastedText = (e.clipboardData || window.clipboardData)?.getData('text');
+    if (!pastedText) return;
+    
+    let clean = pastedText.trim().replace(/^R\$\s?/, '');
+    let num = 0;
+    if (clean.includes(',') && clean.includes('.')) {
+        clean = clean.replace(/\./g, '').replace(',', '.');
+        num = parseFloat(clean);
+    } else if (clean.includes(',')) {
+        clean = clean.replace(',', '.');
+        num = parseFloat(clean);
+    } else {
+        num = parseFloat(clean);
+    }
+    
+    if (!isNaN(num) && num > 0) {
+        const cents = Math.round(num * 100);
+        e.target.value = formatCentsToBRL(cents);
+        e.target.setSelectionRange(e.target.value.length, e.target.value.length);
+    }
+}
+
 function openAddModal() {
     document.getElementById('modal-title').textContent = "Nova Despesa";
     document.getElementById('expense-id').value = "";
@@ -655,7 +706,7 @@ window.openEditModal = function(id) {
         document.getElementById('modal-title').textContent = "Editar Despesa";
         document.getElementById('expense-id').value = expense.id;
         document.getElementById('expense-desc').value = expense.description;
-        document.getElementById('expense-val').value = expense.value;
+        document.getElementById('expense-val').value = expense.value ? formatCentsToBRL(Math.round(expense.value * 100)) : '';
         document.getElementById('expense-date').value = expense.date;
         document.getElementById('expense-payment').value = expense.paymentMethod;
         document.getElementById('expense-reserved').checked = expense.reserved;
@@ -676,7 +727,7 @@ function handleFormSubmit(e) {
 
     const id = document.getElementById('expense-id').value;
     const desc = document.getElementById('expense-desc').value.trim();
-    const val = parseFloat(document.getElementById('expense-val').value);
+    const val = parseCurrencyInput(document.getElementById('expense-val').value);
     const date = document.getElementById('expense-date').value;
     const payment = document.getElementById('expense-payment').value;
     const reserved = document.getElementById('expense-reserved').checked;
@@ -1800,6 +1851,12 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById('btn-cancel-modal').addEventListener('click', closeModal);
     document.getElementById('expense-form').addEventListener('submit', handleFormSubmit);
     document.getElementById('expense-payment').addEventListener('change', updateReservedToggleVisibility);
+    
+    const expenseValInput = document.getElementById('expense-val');
+    if (expenseValInput) {
+        expenseValInput.addEventListener('input', handleExpenseValueInput);
+        expenseValInput.addEventListener('paste', handleExpenseValuePaste);
+    }
 
     // Modal click-outside close
     document.getElementById('expense-modal').addEventListener('click', (e) => {
